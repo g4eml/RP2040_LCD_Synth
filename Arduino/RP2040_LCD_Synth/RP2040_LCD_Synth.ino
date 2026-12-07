@@ -7,9 +7,9 @@
 
 #define LCDVERSION
 
-#define VERSION 2.20
+#define VERSION 2.30
 
-#define EEPROMVER 0x53
+#define EEPROMVER 0x54
 
 #define NUMBEROFCHANNELS 10
 
