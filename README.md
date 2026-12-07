@@ -3,7 +3,10 @@
 ## Description
 
 This Project is a development of the RP2040_Synth project with the addition of a Touch screen LCD display module, refered to here as the HMI Module (Human Machine Interface). This is intended to be used as a piece of test equipment. 
-Currently supports 8 different type of synthesiser chip, the ADF4351, the ADF4351, the Max2870, the LMX2595, the ADF5355, the LMX2582 and the LMX2820.
+Currently supports the following types of synthesiser chip.
+
+MAX2870, ADF4350, ADF4351, ADF5355, LMX2594, LMX2595, LMX2582, LMX2592, LMX2820, CMT2119A
+
 
 ## Features
 
@@ -164,21 +167,21 @@ The Sketch should compile and upload automatically to the Pico. If the upload fa
 ## Connections
 
 The pinout of the various Synthesiser modules tends to vary so it is difficult to give exact wiring diagrams.
-The LMX2595 takes a lot of current so is best supplied from the USB 5V line using its own 3V3 regulator. The other chips can be powered from the 3V3 output of the HMI module. Power arrangements may need additional attention to minimise phase noise. 
+Some Chips take a lot of current so are best supplied from the USB 5V line using their own 3V3 regulator. The other chips can be powered from the 3V3 output of the HMI module. Power arrangements may need additional attention to minimise phase noise. 
 The HMI module does not have a connector for the USB 5V supply. You may need to add your own additional wire for this. 
 
 The generic wiring instructions are as follows:-
 
-| HMI Module | ADF4350/1 | MAX2870 | LMX2595 | ADF5355 | LMX2582 | LMX2820 |
-| :---:  |  :---:  |  :---:  |   :---: |  :---: |  :---: |  :---: |
-|5V      |   N/C   |   N/C   |    5V   |   5V   |   5V   |   5V   |
-|3V3     |   3V3   |   3V3   |   N/C   |  N/C   |  N/C   |  N/C   |
-|GND     |   GND   |   GND   |   GND   |  GND   |  GND   |  GND   |
-|GPO3    |   CE    |   CE    |   CE    |   CE   |   CE   |   CE   |
-|GPO4    |   MUX   |   MUX   |  MUXout |  MUX   |  MUXout|  MUXout|
-|GPO5    |   LE    |   LE    |   CSB   |  LE    |   CSB  |   CSB  |
-|GPO6    |   CLK   |   CLK   |   SCK   |  CLK   |   SCK  |   SCK  
-|GPO7    |   DAT   |   DATA  |   SDI   |  DAT   |   SDI  |   SDI  |
+| HMI Module | ADF435n | MAX2870 | LMXnnnn | ADF5355 |
+| :---:  |  :---:  |  :---:  |   :---: |  :---: |
+|5V      |   N/C   |   N/C   |    5V   |   5V   | 
+|3V3     |   3V3   |   3V3   |   N/C   |  N/C   |
+|GND     |   GND   |   GND   |   GND   |  GND   |
+|GPO3    |   CE    |   CE    |   CE    |   CE   |
+|GPO4    |   MUX   |   MUX   |  MUXout |  MUX   |
+|GPO5    |   LE    |   LE    |   CSB   |  LE    |
+|GPO6    |   CLK   |   CLK   |   SCK   |  CLK   | 
+|GPO7    |   DAT   |   DATA  |   SDI   |  DAT   |
 
 The firmware also supports the optional connection of a GPS module. This is used to accurately set the time, which is needed for the data modes. It is not needed for Local Oscillator or a CW only beacon. Any GPS module with a 3V3 output can be used. It needs to output NMEA data at 9600 Baud. One of the low cost NEO6M modules was used for development. 
 
