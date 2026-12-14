@@ -7,7 +7,7 @@
 
 #define LCDVERSION
 
-#define VERSION 2.30
+#define VERSION 2.40
 
 #define EEPROMVER 0x54
 
