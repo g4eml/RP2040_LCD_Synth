@@ -153,7 +153,8 @@ int gpsH=0;
 int gpsM=0;
 int gpsS=0;
 
-bool showSync=false;
+bool showSync=false;                     //true while the Sync Time button is on screen
+int lastSecond = -1;                     //last second of the cycle the scheduler ran. -1 forces it to run the current second.
 bool showingGPS = false;
 unsigned long lastGpsMillis = 0;         //millis() when the last valid GPS time was received
 
@@ -211,7 +212,7 @@ void setup()
     }
    chipInit();
    initChannel();
-   clockStartCycle();                   //until GPS or the Sync button sets it, start the cycle one second after power up
+   clockReset();                        //until GPS or the Sync button sets it, start the cycle at power up
 
   tft.init();
   tft.setRotation(1);
@@ -241,7 +242,6 @@ void loop()
   chipUpdate();
   
   unsigned long tickTimer = millis();
-  int lastSecond = clockSeconds();
   while(1)
    {
      while(tickTimer == millis());          //wait for the next 1mS timeslot
@@ -306,7 +306,7 @@ void loop()
           }
         lastSecond = seconds;
         displayVolts();
-        if(!showingGPS) displayClock(seconds);   //the GPS time is shown in the same place when available
+        if(showSync) drawSyncButton(seconds);   //the Sync Time button shows the local clock
        }
 
     for(unsigned long t = 0; t < elapsedMs; t++)        //one tick per elapsed mS keeps CW and Digi mode timing correct after a slow pass

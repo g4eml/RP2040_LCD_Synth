@@ -9,7 +9,7 @@
 //
 // The clock is set by:
 //   clockSet()        - set to a given position in the cycle (used by GPS synchronisation)
-//   clockStartCycle() - the "Sync Time" button. The cycle starts (second 0 of an even minute) one second later.
+//   clockReset()      - the "Sync Time" button. Sets the clock to 0:00, the start of an even minute.
 
 #define CLOCK_CYCLE_MS 120000L
 
@@ -41,10 +41,10 @@ void clockSet(int32_t cycleMs)
   clockOffsetMs = (int64_t) cycleMs - clockNowMs();
 }
 
-//manual sync. The cycle starts (second 0 of an even minute) one second from now.
-void clockStartCycle(void)
+//manual sync. Set the clock to 0:00, the start of an even minute.
+void clockReset(void)
 {
-  clockSet(CLOCK_CYCLE_MS - 1000);
+  clockSet(0);
 }
 
 //difference between the local clock and a reference cycle position in milliseconds, wrapped to +/- 60 seconds.
