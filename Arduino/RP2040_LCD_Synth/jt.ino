@@ -100,6 +100,15 @@ double jtInit(void)
   return worsterr * (double) chanData[channel].extMult;
 }
 
+//abandon any Digi mode message in progress and return to the nominal carrier. The next message starts from the beginning.
+void jtAbort(void)
+{
+  jtActive = false;
+  jtPointer = 0;
+  jtTicks = 0;
+  chipJtShift(0);
+}
+
 void jtTick(void)
 {
   if(jtActive)

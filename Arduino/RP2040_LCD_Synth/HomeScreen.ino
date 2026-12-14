@@ -186,8 +186,6 @@ void displayVolts(void)
   {
   channel = doMemPad();
   selChan=channel;
-  seconds = -1;                       //reset the timing after using the menu.
-  milliseconds = 0;
   initChannel();
   chipUpdate();
   saveRequired = true;
@@ -197,13 +195,13 @@ void displayVolts(void)
   if(touchZone(CONFIG_X, CONFIG_Y, CONFIG_W, CONFIG_H))
   {
   doConfigScreen();
+  abortTransmissions();               //a message interrupted by the Config screen would now be late, so abandon it
   return true;
   }
 
   if(touchZone(SYNC_X, SYNC_Y, SYNC_W, SYNC_H))
   {
-  seconds = -1;
-  milliseconds = 0;
+  clockStartCycle();                  //cycle starts (second 0 of an even minute) one second from now
   if(chanData[channel].fskMode & CWIDBIT) cwidInit();
   if(chanData[channel].jtMode >0) jtInit();
   return true;

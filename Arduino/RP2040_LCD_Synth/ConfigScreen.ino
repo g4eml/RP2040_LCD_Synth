@@ -413,8 +413,6 @@ void doConfigScreen(void)
       else if ((!activeChip->jtDisable) && (touchZone(JTM1_X, JTM1_Y, JTM1_W, JTM1_H))) 
       {
       chanData[channel].jtMode = 1;
-      seconds = -1;                       //reset the timing after using the menu.
-      milliseconds = 0;
       jtInit();
       configScreenUpdate();
       saveRequired = true;
@@ -423,8 +421,6 @@ void doConfigScreen(void)
       else if ((!activeChip->jt4Only) && (touchZone(JTM2_X, JTM2_Y, JTM2_W, JTM2_H))) 
       {
       chanData[channel].jtMode = 2;
-      seconds = -1;                       //reset the timing after using the menu.
-      milliseconds = 0;
       jtInit();
       configScreenUpdate();
       saveRequired = true;
@@ -452,8 +448,6 @@ void checkCwValid(void)
 {
   if((chanData[channel].cwidInterval != 0) && (chanData[channel].cwidShift != 0) && (chanData[channel].cwidSpeed != 0) && (chanData[channel].cwidLen > 1))
    {
-      seconds = -1;                       //reset the timing after using the menu.
-      milliseconds = 0;
      cwidInit();
      chanData[channel].fskMode |= CWIDBIT;
    }

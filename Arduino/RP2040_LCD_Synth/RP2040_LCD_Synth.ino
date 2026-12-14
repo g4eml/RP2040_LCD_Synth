@@ -117,8 +117,11 @@ uint32_t jtDen[66];
 
 JTEncode jtEncode;
 
-int seconds = 0;                         //seconds counter.  counts up to 120 seconds.  0-60 is even minute. 60-120 is odd minute. 
-int milliseconds = 0;                   //millisecond counter used to increment seconds counter. 
+//The local time (position in the 120 second even/odd minute cycle) is kept by the functions in clock.ino.
+#define GPS_SYNC_LAG_MS 500             //assumed time into the second at which the GPS RMC sentence has been received
+#define GPS_SYNC_TOLERANCE_MS 200       //only correct the local clock if it is further than this from GPS time
+#define GPS_TIMEOUT_MS 10000            //GPS considered lost if no valid time for this long
+#define MAX_TICK_CATCHUP_MS 50          //longest stall the 1mS ticks will catch up on (e.g. a slow screen redraw)
 
 bool cwidActive = false;                //flag to start sending CW ID
 int nextcwidTime = 60;                   //trigger time for next CWID
@@ -145,13 +148,14 @@ char gpsCh;
 int gpsSec = -1;                         //gps Seconds counter 0-59 is even minute, 60-119 is odd minute. -1 is GPS Invalid 
 bool gpsActive = false; 
 int lastsec=0;
+int lastGpsSec = -1;                     //previous valid gpsSec, used to check for two consecutive GPS readings
 int gpsH=0;
 int gpsM=0;
 int gpsS=0;
 
 bool showSync=false;
 bool showingGPS = false;
-int gpstimeout =0;
+unsigned long lastGpsMillis = 0;         //millis() when the last valid GPS time was received
 
 #include "LGFX_Config.h"   // LovyanGFX display/touch configuration for this hardware (see LGFX_Config.h)
 LGFX tft;                   // Display and touch object
@@ -207,7 +211,7 @@ void setup()
     }
    chipInit();
    initChannel();
-   seconds = -1;
+   clockStartCycle();                   //until GPS or the Sync button sets it, start the cycle one second after power up
 
   tft.init();
   tft.setRotation(1);
@@ -236,49 +240,43 @@ void loop()
   delay(100);
   chipUpdate();
   
-  unsigned long loopTimer = millis();
+  unsigned long tickTimer = millis();
+  int lastSecond = clockSeconds();
   while(1)
    {
-     while(loopTimer == millis());          //hang waiting for the next 1mS timeslot
-     loopTimer = millis();
-     milliseconds++;
-     if(milliseconds == 1000)
-      {
-        seconds++;
-        milliseconds = 0;
-        if(seconds == 120)
-          {
-            seconds = 0;
-          }
-        displayVolts();
-      }
+     while(tickTimer == millis());          //wait for the next 1mS timeslot
+     unsigned long now = millis();
+     unsigned long elapsedMs = now - tickTimer;   //normally 1, more if the last pass was slow
+     tickTimer = now;
+     if(elapsedMs > MAX_TICK_CATCHUP_MS) elapsedMs = 1;   //returning from a blocking screen. Don't burst out a backlog of ticks.
+
+//synchronise the local clock to the GPS clock if available
 
      if((gpsSec !=-1)&&(gpsS != lastsec))
        {
         lastsec=gpsS;
         displayGPS();
         showingGPS = true;
-        gpstimeout = 0;
-        if(gpsSec != seconds) 
+        lastGpsMillis = now;
+        //Need two consecutive readings, so a stale sentence left in the serial buffer after a blocking screen can't set the clock wrongly.
+        if((lastGpsSec != -1) && (gpsSec == (lastGpsSec + 1) % 120))
          {
-          seconds = gpsSec;
-          milliseconds = 500;
-         }      
+          int32_t gpsMs = gpsSec * 1000L + GPS_SYNC_LAG_MS;
+          if(abs(clockErrorMs(gpsMs)) > GPS_SYNC_TOLERANCE_MS)
+           {
+            clockSet(gpsMs);
+           }
+         }
+        lastGpsSec = gpsSec;
        }
 
-    if(showingGPS)
-    {
-      gpstimeout++;
-    }
-
-    if((gpstimeout > 10000) && (showingGPS))
+    if(showingGPS && (now - lastGpsMillis > GPS_TIMEOUT_MS))
       {
         showingGPS = false;
         gpsSec = -1;
+        lastGpsSec = -1;
         homeScreenUpdate();
       }
-
-//synchronise the local clock to the GPS clock if available
 
      if(selChan == 255)             //external chaannel selection
        {
@@ -286,8 +284,6 @@ void loop()
          if(newChan != channel)
            {
             channel=newChan;
-            seconds = -1;                       //reset the timing after changing channel.
-            milliseconds = 0;
             jtActive = false;
             cwidActive = false;
             chipUpdate();
@@ -296,27 +292,34 @@ void loop()
 
        }
 
-     if((chanData[channel].fskMode & CWIDBIT) && (seconds == nextcwidTime))
+//run the scheduler once for each new second of the cycle
+
+     int seconds = clockSeconds();
+     if(seconds != lastSecond)
        {
-        cwidActive = true;                                        //start this CW ID
-        nextcwidTime = (seconds + chanData[channel].cwidInterval) % 120;            //schedule the next CW ID
+        int gap = (seconds - lastSecond + 120) % 120;
+        int s = (gap <= 3) ? lastSecond : (seconds + 119) % 120;    //a small step forward (e.g. GPS correction) runs each skipped second so no event is missed
+        while(s != seconds)
+          {
+           s = (s + 1) % 120;
+           runSchedule(s);
+          }
+        lastSecond = seconds;
+        displayVolts();
        }
 
-     if((chanData[channel].jtMode != 0) && (seconds == nextjtTime))
-       {
-        jtActive = true;                                        //start the JT Sequence
-        nextjtTime = (seconds + chanData[channel].jtInterval) % 120;            //schedule the next CW ID
-       }
+    for(unsigned long t = 0; t < elapsedMs; t++)        //one tick per elapsed mS keeps CW and Digi mode timing correct after a slow pass
+     {
+      if(chanData[channel].fskMode & CWIDBIT)
+        {
+          cwidTick();
+        }
 
-    if(chanData[channel].fskMode & CWIDBIT)
-      {
-        cwidTick();
-      }
-
-    if(chanData[channel].jtMode != 0)
-      {
-        jtTick();
-      }
+      if(chanData[channel].jtMode != 0)
+        {
+          jtTick();
+        }
+     }
 
     if(chanData[channel].fskMode & EXTKEYBIT)
       {
@@ -334,11 +337,10 @@ void loop()
             }
          }
        if(!valid) return;
+       abortTransmissions();                //abandon any CW ID or Digi mode message. It would be late by the time the menu exits.
        chipExtKey(true);                    //reset to nominal carrier frequency
-       mainMenu();                         //timing loop stops while the menu system is running.
-       seconds = -1;                       //reset the timing after using the menu.
-       milliseconds = 0;
-       initChannel();  
+       mainMenu();                         //the local clock keeps running while the menu system is in use.
+       initChannel();
        chipUpdate();    
        Serial.print("\nSynthesiser programmed. Press any key for menu");
        delay(500);
@@ -370,6 +372,32 @@ void loop()
     }   
 
   }  
+}
+
+//start any CW ID or Digi mode transmission scheduled for second s of the 120 second cycle
+void runSchedule(int s)
+{
+  if((chanData[channel].fskMode & CWIDBIT) && (s == nextcwidTime))
+    {
+     cwidActive = true;                                        //start this CW ID
+     nextcwidTime = (s + chanData[channel].cwidInterval) % 120;            //schedule the next CW ID
+    }
+
+  if((chanData[channel].jtMode != 0) && (s == nextjtTime))
+    {
+     jtActive = true;                                        //start the JT Sequence
+     nextjtTime = (s + chanData[channel].jtInterval) % 120;            //schedule the next JT Sequence
+    }
+}
+
+//abandon any CW ID or Digi mode message in progress, e.g. one interrupted by the Config screen.
+//The local clock keeps running, so the next one starts at its normal scheduled time.
+void abortTransmissions(void)
+{
+  if(!cwidActive && !jtActive) return;
+  if(cwidActive) cwidAbort();
+  if(jtActive) jtAbort();
+  chipUpdate();                       //make sure the synthesiser is back on the nominal carrier from the current settings
 }
 
 void initChannel()
