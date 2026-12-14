@@ -204,6 +204,8 @@ void drawSyncButton(int seconds)
   {
   doConfigScreen();
   abortTransmissions();               //a message interrupted by the Config screen would now be late, so abandon it
+  initChannel();                      //rebuild the CW ID, external key and digi mode settings from any changes made in Config (e.g. Q65 submode)
+  chipUpdate();
   return true;
   }
 
