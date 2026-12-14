@@ -306,6 +306,7 @@ void loop()
           }
         lastSecond = seconds;
         displayVolts();
+        if(!showingGPS) displayClock(seconds);   //the GPS time is shown in the same place when available
        }
 
     for(unsigned long t = 0; t < elapsedMs; t++)        //one tick per elapsed mS keeps CW and Digi mode timing correct after a slow pass

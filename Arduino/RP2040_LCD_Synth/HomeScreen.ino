@@ -67,6 +67,11 @@
 #define VOLT_W 100
 #define VOLT_H 30
 
+//Local clock display. Shown in place of the GPS time when there is no GPS.
+#define CLOCK_X GPS_X
+#define CLOCK_Y GPS_Y
+#define CLOCK_W 60
+
 
 float getVolts(bool raw)
 {
@@ -92,6 +97,15 @@ void displayVolts(void)
   drawLabel(VOLT_X, VOLT_Y, vstr, TFT_BLUE,0);
   }
 }
+//show the local clock as m:ss within the 2 minute cycle: 0:xx is an even minute, 1:xx an odd minute
+void displayClock(int seconds)
+{
+  char cstr[16];
+  tft.fillRect(CLOCK_X, CLOCK_Y-9, CLOCK_W, 18, TFT_CYAN);
+  sprintf(cstr, "%d:%02d", seconds / 60, seconds % 60);      //0:xx even minute, 1:xx odd minute
+  drawLabel(CLOCK_X, CLOCK_Y, cstr, TFT_BLUE, 0);
+}
+
  void homeScreenUpdate(void)
  {
   tft.fillScreen(TFT_CYAN);
@@ -132,6 +146,7 @@ void displayVolts(void)
     drawTextBox(SAVE_X, SAVE_Y, SAVE_W, SAVE_H, "Save" , true, 0);
   }
   displayVolts();
+  if(!showingGPS) displayClock(clockSeconds());
  }
 
  void displayGPS(void)
@@ -140,6 +155,10 @@ void displayVolts(void)
     {
       tft.fillRect(SYNC_X, SYNC_Y, SYNC_W, SYNC_H, TFT_CYAN);
       showSync = false; 
+    }
+    if(!showingGPS)                    //GPS time has just appeared. Remove the local clock that was shown in its place.
+    {
+      tft.fillRect(CLOCK_X, CLOCK_Y-9, CLOCK_W, 18, TFT_CYAN);
     }
     char gpsstr[24];
     tft.fillRect(GPS_X+100, GPS_Y-8, 90, 16, TFT_CYAN);
