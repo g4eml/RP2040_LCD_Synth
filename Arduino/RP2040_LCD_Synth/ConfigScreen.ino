@@ -84,33 +84,49 @@
 //JTmode 0
 #define JTM0_LX 10
 #define JTM0_LY 190
-#define JTM0_X 125
+#define JTM0_X 75
 #define JTM0_Y 180
 #define JTM0_W 20
 #define JTM0_H 20
 
 //JTmode JT4
-#define JTM1_LX 155
+#define JTM1_LX 110
 #define JTM1_LY 190
-#define JTM1_X 205
+#define JTM1_X 155
 #define JTM1_Y 180
 #define JTM1_W 20
 #define JTM1_H 20
 
 //JTmode Q65
-#define JTM2_LX 235
+#define JTM2_LX 190
 #define JTM2_LY 190
-#define JTM2_X 272
+#define JTM2_X 228
 #define JTM2_Y 180
 #define JTM2_W 20
 #define JTM2_H 20
 
-//Q65 Submode
-#define Q65M_LX 300
-#define Q65M_LY 190
-#define Q65M_X 390
-#define Q65M_Y 180
-#define Q65M_W 50
+//JTmode JT65
+#define JTM3_LX 263
+#define JTM3_LY 190
+#define JTM3_X 307
+#define JTM3_Y 180
+#define JTM3_W 20
+#define JTM3_H 20
+
+//JTmode PI4
+#define JTM4_LX 342
+#define JTM4_LY 190
+#define JTM4_X 375
+#define JTM4_Y 180
+#define JTM4_W 20
+#define JTM4_H 20
+
+//Q65 and JT65 Submode
+#define Q65M_LX 315
+#define Q65M_LY 215
+#define Q65M_X 395
+#define Q65M_Y 205
+#define Q65M_W 80
 #define Q65M_H 20
 
 
@@ -150,7 +166,6 @@
 
 void configScreenUpdate(void) 
 {
-  char Q65MODE[7][4]={"15A","15B","15C","30A","30B","30C","30D"};
   tft.fillScreen(TFT_CYAN);
   drawLabel(CHIP_LX, CHIP_LY, "Chip Type", TFT_BLUE,0);
   drawTextBox(CHIP_X, CHIP_Y, CHIP_W, CHIP_H, chipTypeName(chip), false, 0);
@@ -180,18 +195,23 @@ void configScreenUpdate(void)
   drawNumBox(BATCAL_X, BATCAL_Y, BATCAL_W, BATCAL_H, getVolts(0), 2, false);
   if(!activeChip->jtDisable)
     {
-    drawLabel(JTM0_LX, JTM0_LY, "Digi Mode Off", TFT_BLUE,0);
-    drawOnOff(JTM0_X, JTM0_Y, JTM0_W, JTM0_H, chanData[channel].jtMode == 0);
-    drawLabel(JTM1_LX, JTM1_LY, "JT4G", TFT_BLUE,0);
-    drawOnOff(JTM1_X, JTM1_Y, JTM1_W, JTM1_H, chanData[channel].jtMode == 1);
+    uint8_t mode = chanData[channel].jtMode;
+    drawLabel(JTM0_LX, JTM0_LY, "Digi Off", TFT_BLUE,0);
+    drawOnOff(JTM0_X, JTM0_Y, JTM0_W, JTM0_H, mode == JTMODE_NONE);
+    drawLabel(JTM1_LX, JTM1_LY, activeChip->jt4Only ? "JT4G" : "JT4", TFT_BLUE,0);
+    drawOnOff(JTM1_X, JTM1_Y, JTM1_W, JTM1_H, jtIsJT4(mode));
+    drawLabel(JTM4_LX, JTM4_LY, "PI4", TFT_BLUE,0);
+    drawOnOff(JTM4_X, JTM4_Y, JTM4_W, JTM4_H, mode == JTMODE_PI4);
     if(!activeChip->jt4Only)
       {
       drawLabel(JTM2_LX, JTM2_LY, "Q65", TFT_BLUE,0);
-      drawOnOff(JTM2_X, JTM2_Y, JTM2_W, JTM2_H, chanData[channel].jtMode >= 2);
-      if(chanData[channel].jtMode >1)
+      drawOnOff(JTM2_X, JTM2_Y, JTM2_W, JTM2_H, jtIsQ65(mode));
+      drawLabel(JTM3_LX, JTM3_LY, "JT65", TFT_BLUE,0);
+      drawOnOff(JTM3_X, JTM3_Y, JTM3_W, JTM3_H, jtIsJT65(mode));
+      if(jtIsJT4(mode) || jtIsQ65(mode) || jtIsJT65(mode))
         {
         drawLabel(Q65M_LX, Q65M_LY, "SubMode", TFT_BLUE,0);
-        drawTextBox(Q65M_X, Q65M_Y, Q65M_W, Q65M_H, Q65MODE[chanData[channel].jtMode - 2],false,0);
+        drawTextBox(Q65M_X, Q65M_Y, Q65M_W, Q65M_H, jtModeName(mode),false,0);
         }
       }
     }
@@ -327,7 +347,45 @@ void doConfigScreen(void)
       saveRequired = true;
       }
 
-      else if ((!activeChip->jt4Only) & (touchZone(Q65M_X, Q65M_Y, Q65M_W, Q65M_H))) 
+      else if ((!activeChip->jt4Only) && jtIsJT4(chanData[channel].jtMode) && (touchZone(Q65M_X, Q65M_Y, Q65M_W, Q65M_H))) 
+      {
+        char temp[4];
+        bool done = false;
+        while(!done)
+        {
+          getText("Enter JT4 Submode (A-G)", temp, 1);
+          if((temp[0] >= 'a') && (temp[0] <= 'g')) temp[0] = temp[0] - 'a' + 'A';
+          if((temp[0] >= 'A') && (temp[0] <= 'G'))
+          {
+          chanData[channel].jtMode = jt4Mode(temp[0]);
+          done = true;
+          }
+        }
+        jtInit();
+        configScreenUpdate();
+        saveRequired = true;
+      }
+
+      else if ((!activeChip->jt4Only) && jtIsJT65(chanData[channel].jtMode) && (touchZone(Q65M_X, Q65M_Y, Q65M_W, Q65M_H))) 
+      {
+        char temp[4];
+        bool done = false;
+        while(!done)
+        {
+          getText("Enter JT65 Submode (A-C)", temp, 1);
+          if((temp[0] >= 'a') && (temp[0] <= 'c')) temp[0] = temp[0] - 'a' + 'A';
+          if((temp[0] >= 'A') && (temp[0] <= 'C'))
+          {
+          chanData[channel].jtMode = JTMODE_JT65A + temp[0] - 'A';
+          done = true;
+          }
+        }
+        jtInit();
+        configScreenUpdate();
+        saveRequired = true;
+      }
+
+      else if ((!activeChip->jt4Only) && jtIsQ65(chanData[channel].jtMode) && (touchZone(Q65M_X, Q65M_Y, Q65M_W, Q65M_H))) 
       {
         char temp[4];
         bool done = false;
@@ -378,9 +436,19 @@ void doConfigScreen(void)
 
       else if (touchZone(JTID_X, JTID_Y, JTID_W, JTID_H)) 
       {
-        if(chanData[channel].jtMode == 1)
+        if(jtIsJT4(chanData[channel].jtMode))
         {
-          getText("Enter JT4G ID", &chanData[channel].jtid[0], 13);
+          getText("Enter JT4 ID", &chanData[channel].jtid[0], 13);
+          jtInit();
+        }
+        else if(jtIsJT65(chanData[channel].jtMode))
+        {
+          getText("Enter JT65 ID", &chanData[channel].jtid[0], 13);
+          jtInit();
+        }
+        else if(chanData[channel].jtMode == JTMODE_PI4)
+        {
+          getText("Enter PI4 ID (Max 8 Chars)", &chanData[channel].jtid[0], 8);
           jtInit();
         }
         else
@@ -421,6 +489,22 @@ void doConfigScreen(void)
       else if ((!activeChip->jt4Only) && (touchZone(JTM2_X, JTM2_Y, JTM2_W, JTM2_H))) 
       {
       chanData[channel].jtMode = 2;
+      jtInit();
+      configScreenUpdate();
+      saveRequired = true;
+      }
+
+      else if ((!activeChip->jt4Only) && (touchZone(JTM3_X, JTM3_Y, JTM3_W, JTM3_H))) 
+      {
+      chanData[channel].jtMode = JTMODE_JT65A;
+      jtInit();
+      configScreenUpdate();
+      saveRequired = true;
+      }
+
+      else if ((!activeChip->jtDisable) && (touchZone(JTM4_X, JTM4_Y, JTM4_W, JTM4_H))) 
+      {
+      chanData[channel].jtMode = JTMODE_PI4;
       jtInit();
       configScreenUpdate();
       saveRequired = true;

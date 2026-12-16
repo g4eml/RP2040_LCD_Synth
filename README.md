@@ -268,7 +268,7 @@ R = View / Enter Registers Directly in Hex. Allws direct entry of regiser values
 
 I = Configure CW Ident. Alows entry of CW Ident, CW Speed, Ident Period and FSK Shift.  A shift of -800Hz is a typical value. Ident period is only valid for a CW only configuration. If a JT mode is also enbled then the CW ident will be sent every odd minute. 
 
-J = Configure data modes. Allows entry of a 13 character message for JT4G. This would normally be the Callsign and Maidenhead locator. For Q65 this must be the callsign and 4 character locator. The ident will be sent every Even minute. Accurate timing requires a GPS module to be connected.
+J = Configure data modes. The available modes are JT4 (A-G), Q65-15 (A-C), Q65-30 (A-D), JT65 (A-C) and PI4. The ADF4350, ADF4351 and MAX2870 are limited to JT4G and PI4. JT4 and JT65 allow a 13 character message. This would normally be the Callsign and Maidenhead locator. For Q65 this must be the callsign and 4 character locator. PI4 allows an 8 character message, normally the callsign. The message is sent every period (60 seconds for JT4 and JT65, 15 or 30 seconds for Q65), starting at the same time into the period as WSJT-X. If CW ident is also enabled the message and the CW ident are sent in alternate periods. PI4 follows the PI4 beacon standard: the message is sent at the start of every minute, the CW ident (if enabled) at 25 seconds, then carrier to the end of the minute. PI4 tones are at fixed offsets from the carrier, so no Tone 1 offset is needed. Accurate timing requires a GPS module to be connected.
 
 K = Configure External Key. An External Morse key can be connected and used to frequency shift the signal. The FSK Shift can be entered and is seperate from the CWID shift. 
 
