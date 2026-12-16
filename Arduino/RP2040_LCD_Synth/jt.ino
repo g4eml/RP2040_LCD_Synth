@@ -2,6 +2,8 @@
 
 int jtTicks = 0;
 int jtPointer = 0;
+int jtStartDelay = 1000;                        //mS from the start of the period to the first symbol (WSJT-X standard)
+int jtStartTicks = 0;                           //mS remaining before the first symbol of the current message
 
 double jtInit(void)
 {
@@ -9,6 +11,7 @@ double jtInit(void)
   double nomf = 0;
   double thisf = 0;
   double worsterr = 0;
+  int period = 60;                              //Digi mode T/R period in seconds
   
   switch(chanData[channel].jtMode)
     {
@@ -22,10 +25,8 @@ double jtInit(void)
       jtNumberOfTones = 4;
       jtToneSpacing = JT4G_TONE_SPACING;
       jtSymbolCount = JT4_SYMBOL_COUNT;
-      nextjtTime = 1;                           //JT message every even minute
-      chanData[channel].cwidInterval = 120;            //override CW interval when Jt mode is active
-      chanData[channel].jtInterval = 120;            //digi mode every 2 minute 
-      nextcwidTime = 60;                    //CW ID every Odd minute
+      period = 60;                              //JT4 uses 60 second periods
+      jtStartDelay = 1000;                      //WSJT-X starts JT4 1 second into the period
       break;
 
       case 2 ... 4: //Q65-15
@@ -44,10 +45,8 @@ double jtInit(void)
        }
 
       jtSymbolCount = Q65_SYMBOL_COUNT;
-      nextjtTime = 1;                           //Digi message every minute
-      chanData[channel].cwidInterval = 60;            //override CW interval when Digi mode is active
-      chanData[channel].jtInterval = 60;            //digi mode every 60 secs  
-      nextcwidTime = 30;                        //CW ID at 30 seconds
+      period = 15;                              //Q65-15 uses 15 second periods
+      jtStartDelay = 500;                       //WSJT-X starts Q65-15 0.5 seconds into the period
       break;
 
       case 5 ... 8: //Q65-30
@@ -70,12 +69,24 @@ double jtInit(void)
        }
 
       jtSymbolCount = Q65_SYMBOL_COUNT;
-      nextjtTime = 1;                           //Digi message every minute
-      chanData[channel].cwidInterval = 60;            //override CW interval when Digi mode is active
-      chanData[channel].jtInterval = 60;            //digi mode every 60 secs  
-      nextcwidTime = 30;                        //CW ID at 30 seconds
+      period = 30;                              //Q65-30 uses 30 second periods
+      jtStartDelay = 500;                       //WSJT-X starts Q65-30 0.5 seconds into the period
       break;
  
+    }
+
+  //Without CW ID the Digi mode message is sent every period.
+  //With CW ID the Digi mode message and the CW ID are sent in alternate periods.
+  nextjtTime = 0;                               //Digi mode message is scheduled at the start of the period. jtStartDelay sets when the first symbol is sent
+  if(chanData[channel].fskMode & CWIDBIT)
+    {
+      chanData[channel].jtInterval = period * 2;
+      chanData[channel].cwidInterval = period * 2;   //override CW interval when Digi mode is active
+      nextcwidTime = period;                         //CW ID in the following period (it starts with 1 second of silence)
+    }
+  else
+    {
+      chanData[channel].jtInterval = period;
     }
 
      chipSetFrequency(nominal);
@@ -109,10 +120,28 @@ void jtAbort(void)
   chipJtShift(0);
 }
 
+//start a Digi mode message. Called at the start of the period; the first symbol is sent jtStartDelay mS later.
+void jtStart(void)
+{
+  jtActive = true;
+  jtPointer = 0;
+  jtTicks = 0;
+  jtStartTicks = jtStartDelay;
+}
+
 void jtTick(void)
 {
   if(jtActive)
   {
+    if(jtStartTicks > 0)                              //waiting for the WSJT-X start time
+      {
+        jtStartTicks--;
+        if(jtStartTicks == 0)
+          {
+            chipJtShift(jtBuffer[jtPointer++] +1);    //send the first symbol
+          }
+        return;
+      }
     jtTicks++;
     if(jtTicks == jtToneDelay)
       {

@@ -386,7 +386,8 @@ void runSchedule(int s)
 
   if((chanData[channel].jtMode != 0) && (s == nextjtTime))
     {
-     jtActive = true;                                        //start the JT Sequence
+     if(cwidActive) cwidAbort();                             //a CW ID that has overrun its period is cut off so it cannot clash with the Digi mode message
+     jtStart();                                              //start the JT Sequence
      nextjtTime = (s + chanData[channel].jtInterval) % 120;            //schedule the next JT Sequence
     }
 }
